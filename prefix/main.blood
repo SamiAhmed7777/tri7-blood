@@ -1,0 +1,47 @@
+namespace tri_prefix
+
+/// Classic serialize.h ReadCompactSize. Return value and consumed prefix length.
+/// The caller must still bound element counts against remaining bytes and budget.
+pub fn compact_size(data: [u8]) -> Option<(u64, u64)> {
+    if data.len() == 0 { return .None }
+    let first = data[0].to_u64()
+    if first < 253 { return .Some((first, 1)) }
+    let width: u64 = if first == 253 { 2 } else if first == 254 { 4 } else { 8 }
+    if data.len() < width + 1 { return .None }
+    let value: u64 = 0
+    for i in 0..width { value = value * 256 + data[width - i].to_u64() }
+    if value > 33554432 { return .None }
+    .Some((value, width + 1))
+}
+
+test "Classic permits nonminimal widths" {
+    assert compact_size(b"\xfc") == .Some((252, 1))
+    assert compact_size(b"\xfd\x01\x00") == .Some((1, 3))
+    assert compact_size(b"\xfe\x01\x00\x00\x00") == .Some((1, 5))
+    assert compact_size(b"\xff\x01\x00\x00\x00\x00\x00\x00\x00") == .Some((1, 9))
+}
+
+test "limits and trailing bytes" {
+    assert compact_size(b"\xfd\x12\x34\xff") == .Some((13330, 3))
+    assert compact_size(b"\xfe\x00\x00\x00\x02") == .Some((33554432, 5))
+    assert compact_size(b"\xfe\x01\x00\x00\x02") is .None
+    assert compact_size(b"\xff\xff\xff\xff\xff\xff\xff\xff\xff") is .None
+}
+
+test "truncated CompactSize" {
+    assert compact_size(b"") is .None
+    assert compact_size(b"\xfd\x01") is .None
+    assert compact_size(b"\xfe\x01\x00\x00") is .None
+    assert compact_size(b"\xff\x01\x00\x00\x00\x00\x00\x00") is .None
+}
+
+/// Read up to nine bytes following a serialized block header.
+/// No allocation or acceptance decision depends on the decoded count.
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let input = std.sys.Stdio.read_all_bytes(9)?
+    if compact_size(input) is .Some((count, width)) {
+        std.sys.Stdio.write_out("$count $width\n")?
+    } else {
+        std.sys.Stdio.write_out("INVALID_PREFIX\n")?
+    }
+}

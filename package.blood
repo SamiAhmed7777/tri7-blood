@@ -1,0 +1,5 @@
+Package {
+    name: "triangles_blood"
+    entry: "triangles_blood.main"
+    caps: [.Stdio]
+}

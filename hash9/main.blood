@@ -1,0 +1,37 @@
+namespace tri_hash
+
+extern service Legacy {
+    fn block_id(input: [u8], mut output: [u8]) -> i32 = "tri_header_id";
+}
+
+/// The legacy routine returns the raw 32 bytes, before RPC display reversal.
+pub fn header_id(input: [u8]) -> Option<[u8; 32]> needs { Legacy } {
+    if input.len() != 80 { return .None }
+    let out = [0u8; 32]
+    if Legacy.block_id(input, mut out) != 1 { return .None }
+    .Some(out)
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let data = std.sys.Stdio.read_all_bytes(80)?
+    provide { Legacy } {
+        if header_id(data) is .Some(id) { std.sys.Stdio.write_out(id)? }
+    }
+}
+
+test "reject short or extended headers" {
+    provide { Legacy } {
+        assert header_id([0u8; 79]) is .None
+        assert header_id([0u8; 81]) is .None
+    }
+}
+
+test "Classic genesis in internal byte order" {
+    provide { Legacy } {
+        let input = b"\x01\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x1e\xd5\x48\xf8\x42\xbc\x98\x7a\xd5\xa8\x89\x11\xe8\x38\xee\xc7\x7c\x9a\xed\x4e\x56\xb8\x00\xa7\xcc\xe7\xc4\xaf\x73\x72\xf7\x27\x02\x3c\xc6\x53\xff\xff\x00\x20\x2b\x00\x00\x00"
+        let .Some(id) = header_id(input) else { assert false
+            return
+        }
+        assert std.enc.hex_32(id) == "2160b9180e6ef98fdf88a5c6769ea8f2eacabadf12a9fc065189fed54d6e7a7e"
+    }
+}

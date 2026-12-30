@@ -1,0 +1,14 @@
+Package {
+    name: "tri_hash"
+    entry: "tri_hash.main"
+    caps: [.Stdio]
+    ffi: Ffi {
+        symbols: ["tri_header_id"]
+        common: Link {
+            c_sources: ["bridge.c", "vendor/hash9.c", "vendor/blake.c", "vendor/bmw.c",
+                        "vendor/groestl.c", "vendor/skein.c", "vendor/jh.c", "vendor/keccak.c",
+                        "vendor/luffa.c", "vendor/cubehash.c", "vendor/shavite.c", "vendor/simd.c",
+                        "vendor/echo.c", "vendor/hamsi.c", "vendor/fugue.c"]
+        }
+    }
+}

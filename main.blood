@@ -1,0 +1,49 @@
+namespace triangles_blood
+
+// Byte-level inspection only. No chain-validity decision is made here.
+// Caller must first enforce the exact 80-byte header size.
+priv fn le32(data: [u8], at: u64) -> u32 {
+    data[at].to_u32() + data[at + 1].to_u32() * 256 +
+    data[at + 2].to_u32() * 65536 + data[at + 3].to_u32() * 16777216
+}
+
+priv fn wire_bytes(data: [u8]) -> str {
+    let out = ""
+    for b in data {
+        out.push("${b},")
+    }
+    out
+}
+
+// version is an unsigned representation of the raw signed C++ bit pattern.
+// Hash fields are kept in wire order, not RPC display order.
+pub fn inspect_header(data: [u8]) -> Option<str> {
+    if data.len() != 80 { return .None }
+    let version = le32(data, 0)
+    let time = le32(data, 68)
+    let bits = le32(data, 72)
+    let nonce = le32(data, 76)
+    let prev = wire_bytes(data[4..36])
+    let merkle = wire_bytes(data[36..68])
+    .Some("$version $time $bits $nonce $prev $merkle")
+}
+
+pub fn main() needs { std.sys.Stdio } fails { std.sys.IoError } {
+    let data = std.sys.Stdio.read_all_bytes(80)?
+    if inspect_header(data.view_of()) is .Some(report) {
+        std.sys.Stdio.write_out("$report\n")?
+    } else {
+        std.sys.Stdio.write_out("INVALID_HEADER_LENGTH\n")?
+    }
+}
+
+test "rejects empty header" {
+    assert inspect_header(b"") is .None
+}
+test "rejects short header" {
+    assert inspect_header(b"0123456789") is .None
+}
+test "unsigned little endian fields" {
+    assert le32(b"\xff\xff\xff\xff", 0) == 4294967295
+    assert le32(b"\x01\x02\x03\x04", 0) == 67305985
+}

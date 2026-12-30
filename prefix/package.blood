@@ -1,0 +1,5 @@
+Package {
+    name: "tri_prefix"
+    entry: "tri_prefix.main"
+    caps: [.Stdio]
+}
